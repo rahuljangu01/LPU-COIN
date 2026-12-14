@@ -50,7 +50,12 @@ export default function Navbar() {
              </span>
           </Link>
 
-          {user && (
+          {!user ? (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-400 text-[10px] font-bold uppercase tracking-widest">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Secure Campus Node
+            </div>
+          ) : (
             <div className="flex items-center gap-3 md:gap-5">
               {/* Desktop Menu */}
               <div className="hidden md:flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/5">
@@ -73,7 +78,7 @@ export default function Navbar() {
                 <Link to="/profile" className={`w-8 h-8 rounded-full border-2 p-0.5 transition-all ${location.pathname === '/profile' ? 'border-blue-500' : 'border-white/10'}`}>
                    <img src={user.profileImage} className="w-full h-full rounded-full object-cover" alt="U" />
                 </Link>
-                <button onClick={() => setShowLogoutConfirm(true)} className="text-red-500/60 hover:text-red-500"><LogOut size={18} /></button>
+                <button onClick={() => setShowLogoutConfirm(true)} aria-label="Log out" className="text-red-400/80 hover:text-red-400"><LogOut size={18} /></button>
               </div>
             </div>
           )}
