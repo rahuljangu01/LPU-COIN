@@ -44,9 +44,9 @@ export default function Navbar() {
       <nav className="fixed top-0 left-0 right-0 z-[100] bg-[#020617]/90 backdrop-blur-xl border-b border-white/5 p-3 md:p-4">
         <div className="responsive-container flex justify-between items-center px-2">
           <Link to="/" className="flex items-center gap-2.5 group">
-             <motion.img whileHover={{ rotate: -5 }} src={LPU_LOGO} className="h-7 md:h-9 w-auto brightness-125 mix-blend-screen" alt="LPU" />
+             <motion.img whileHover={{ rotate: -5 }} src={LPU_LOGO} className="h-8 md:h-9 w-auto brightness-125 drop-shadow" alt="LPU Coin" />
              <span className="text-sm md:text-lg font-black text-white tracking-tighter uppercase italic leading-none">
-               LPU <span className="text-blue-500">COIN</span>
+               LPU <span className="text-blue-400">COIN</span>
              </span>
           </Link>
 

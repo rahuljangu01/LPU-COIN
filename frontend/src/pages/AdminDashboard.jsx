@@ -80,14 +80,14 @@ export default function AdminDashboard() {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 px-2">
           <div>
             <h1 className="text-xl md:text-3xl font-black tracking-tighter uppercase italic flex items-center gap-2 leading-none">
-              <ShieldCheck className="text-blue-500" size={24} /> Command <span className="text-blue-500">Center</span>
+              <ShieldCheck className="text-sky-400" size={24} /> Command <span className="text-sky-400">Center</span>
             </h1>
-            <p className="text-slate-500 text-[8px] font-black uppercase tracking-[0.4em] mt-1 opacity-60">LPU System Oversight</p>
+            <p className="text-slate-400 text-[10px] font-bold uppercase tracking-[0.35em] mt-1">LPU System Oversight</p>
           </div>
           
-          <div className="bg-[#0d1117] border border-[#30363d] rounded-xl p-1 flex items-center w-full md:w-64">
-            <Search className="ml-2 text-slate-500" size={14} />
-            <input type="text" placeholder="Search Identity..." className="bg-transparent p-2 text-[10px] font-bold outline-none w-full text-white" onChange={(e) => setSearchTerm(e.target.value)} />
+          <div className="bg-[#0d1424] border border-sky-500/25 rounded-xl p-1 flex items-center w-full md:w-64">
+            <Search className="ml-2.5 text-slate-400" size={14} />
+            <input type="text" placeholder="Search Identity..." className="bg-transparent p-2 text-xs font-semibold outline-none w-full text-white placeholder:text-slate-500" onChange={(e) => setSearchTerm(e.target.value)} />
           </div>
         </div>
 

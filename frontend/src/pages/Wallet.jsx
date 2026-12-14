@@ -69,7 +69,13 @@ const LPU_LOGO = "/logo192.png";
             <Zap className="absolute left-4 top-4 text-amber-500 animate-pulse" size={18} />
             <input type="number" value={amount} onChange={(e)=>setAmount(e.target.value)} className="w-full bg-slate-950 border border-white/5 p-4 pl-12 rounded-2xl outline-none focus:ring-4 focus:ring-blue-500/10 text-xl font-black text-white" placeholder="00.00" />
           </div>
-          <motion.button whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }} className="bg-white text-black py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 hover:bg-blue-600 hover:text-white transition-all">
+          <motion.button
+            type="submit"
+            disabled={loading}
+            whileHover={{ y: loading ? 0 : -2 }}
+            whileTap={{ scale: 0.98 }}
+            className="bg-white text-black py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 hover:bg-blue-600 hover:text-white disabled:opacity-60 transition-all"
+          >
              {loading ? <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <><Plus size={14}/>Add Coin</>}
           </motion.button>
         </motion.form>

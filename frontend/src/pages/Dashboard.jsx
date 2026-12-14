@@ -82,8 +82,8 @@ export default function Dashboard() {
 
         {/* ACTIONS */}
         <div className="grid grid-cols-2 gap-3 mb-6">
-          <Link to="/qr-scanner" className="flex items-center justify-center gap-2 bg-white text-black font-black py-4 rounded-2xl text-[9px] uppercase tracking-widest shadow-xl active:scale-95 transition-all"><QrCode size={16} /> Pay</Link>
-          <Link to="/wallet" className="flex items-center justify-center gap-2 bg-blue-600 text-white font-black py-4 rounded-2xl text-[9px] uppercase tracking-widest shadow-xl shadow-blue-600/20 active:scale-95 transition-all"><Wallet size={16} /> Top-Up</Link>
+          <Link to="/qr-scanner" className="flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black py-4 rounded-2xl text-xs uppercase tracking-widest shadow-xl shadow-emerald-900/25 active:scale-95 transition-all"><QrCode size={16} /> Pay</Link>
+          <Link to="/wallet" className="flex items-center justify-center gap-2 bg-gradient-to-r from-sky-500 to-blue-600 text-white font-black py-4 rounded-2xl text-xs uppercase tracking-widest shadow-xl shadow-sky-900/25 active:scale-95 transition-all"><Wallet size={16} /> Top-Up</Link>
         </div>
 
         {/* Feature: Mess */}

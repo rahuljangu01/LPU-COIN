@@ -9,7 +9,8 @@ export const addMoney = async (req, res) => {
     const { amount } = req.body;
     const userId = req.user.id;
 
-    if (!amount || Number(amount) <= 0) {
+    const numericAmount = Number(amount);
+    if (!amount || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       return res.status(400).json({ message: 'Invalid injection amount' });
     }
 
@@ -17,8 +18,6 @@ export const addMoney = async (req, res) => {
     if (!user) {
       return res.status(404).json({ message: 'User identity not found' });
     }
-
-    const numericAmount = Number(amount);
 
     // FIX: Math calculation ensuring no string concatenation
     user.walletBalance = Number(user.walletBalance || 0) + numericAmount;
@@ -65,7 +64,8 @@ export const processPayment = async (req, res) => {
     const { merchantId, amount } = req.body;
     const userId = req.user.id;
 
-    if (!merchantId || !amount || Number(amount) <= 0) {
+    const numericAmount = Number(amount);
+    if (!merchantId || !amount || !Number.isFinite(numericAmount) || numericAmount <= 0) {
       return res.status(400).json({ message: 'Target ID or Amount missing' });
     }
 
@@ -75,8 +75,6 @@ export const processPayment = async (req, res) => {
     if (!merchant || merchant.role !== 'merchant') {
       return res.status(404).json({ message: 'Invalid Merchant Node' });
     }
-
-    const numericAmount = Number(amount);
 
     // Balance Verification
     if (Number(user.walletBalance) < numericAmount) {
