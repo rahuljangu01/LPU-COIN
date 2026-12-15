@@ -1,254 +1,352 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { AuthContext } from '../context/AuthContext';
+import React, { useEffect, useState } from 'react';
 import { merchantAPI } from '../services/api';
-import { Link } from 'react-router-dom';
-import { 
-  QrCode, Landmark, History, Clock, CheckCircle2, ShieldCheck, 
-  Zap, Receipt, ArrowUpRight, TrendingUp, Wallet, Utensils, ChevronRight, Star
+import { useNavigate } from 'react-router-dom';
+import {
+  Store,
+  Wallet,
+  ArrowDownLeft,
+  QrCode,
+  Download,
+  Utensils,
+  Landmark,
+  CheckCircle2,
+  AlertCircle,
+  Clock
 } from 'lucide-react';
-import { AreaChart, Area, XAxis, Tooltip, ResponsiveContainer, YAxis } from 'recharts';
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid
+} from 'recharts';
 
-export default function MerchantDashboard() {
-  const { user } = useContext(AuthContext);
-  const [dashboard, setDashboard] = useState(null);
-  const [qrCode, setQrCode] = useState(null);
-  const [settlementAmount, setSettlementAmount] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState({ type: '', msg: '' });
-  const [isFlipped, setIsFlipped] = useState(false);
+const MerchantDashboard = () => {
+  const navigate = useNavigate();
 
-  const LPU_LOGO = "https://upload.wikimedia.org/wikipedia/en/thumb/3/3a/Lovely_Professional_University_logo.png/600px-Lovely_Professional_University_logo.png";
+  const [merchant, setMerchant] = useState({ name: 'Merchant', walletBalance: 0, totalReceived: 0 });
+  const [recentTransactions, setRecentTransactions] = useState([]);
+  const [settlementRequests, setSettlementRequests] = useState([]);
+  const [qrCode, setQrCode] = useState('');
+  const [payoutAmount, setPayoutAmount] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState({ type: '', text: '' });
 
-  useEffect(() => { 
-    loadDashboard(); 
+  const loadMerchantData = async () => {
+    try {
+      setLoading(true);
+      const [dashRes, qrRes] = await Promise.all([
+        merchantAPI.getDashboard(),
+        merchantAPI.generateQRCode().catch(() => null),
+      ]);
+      if (dashRes.data?.merchant) {
+        setMerchant(dashRes.data.merchant);
+      }
+      setRecentTransactions(dashRes.data?.recentTransactions || []);
+      setSettlementRequests(dashRes.data?.settlementRequests || []);
+      if (qrRes?.data?.qrCode) {
+        setQrCode(qrRes.data.qrCode);
+      }
+    } catch (err) {
+      setMessage({ type: 'error', text: 'Failed to load merchant dashboard.' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMerchantData();
   }, []);
 
-  const loadDashboard = async () => {
-    try {
-      const response = await merchantAPI.getDashboard();
-      setDashboard(response.data);
-    } catch (err) { 
-      console.log("Terminal Sync Error"); 
-    }
-  };
-
-  const handleGenerateQR = async () => {
-    try {
-      const response = await merchantAPI.generateQRCode();
-      setQrCode(response.data);
-    } catch (err) { 
-      alert("QR Sync Failed"); 
-    }
-  };
-
-  const handleRequestSettlement = async (e) => {
+  const handleRequestPayout = async (e) => {
     e.preventDefault();
-    if (!settlementAmount || settlementAmount <= 0) return;
-    setLoading(true);
+    setMessage({ type: '', text: '' });
+    const amountNum = Number(payoutAmount);
+
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+      setMessage({ type: 'error', text: 'Please enter a valid payout amount.' });
+      return;
+    }
+
+    if (amountNum > Number(merchant.walletBalance || 0)) {
+      setMessage({ type: 'error', text: 'Requested amount exceeds your current balance.' });
+      return;
+    }
+
     try {
-      await merchantAPI.requestSettlement(parseFloat(settlementAmount));
-      setStatus({ type: 'success', msg: 'Settlement Authorized ✅' });
-      setSettlementAmount('');
-      loadDashboard();
-      setTimeout(() => setStatus({ type: '', msg: '' }), 4000);
+      setSubmitting(true);
+      await merchantAPI.requestSettlement(amountNum);
+      setPayoutAmount('');
+      setMessage({ type: 'success', text: 'Payout request submitted for admin approval.' });
+      await loadMerchantData();
     } catch (err) {
-      setStatus({ type: 'error', msg: 'Insufficient Funds' });
-    } finally { 
-      setLoading(false); 
+      setMessage({
+        type: 'error',
+        text: err.response?.data?.message || 'Could not submit payout request.',
+      });
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  if (!dashboard) return (
-    <div className="h-screen bg-[#020617] flex items-center justify-center text-emerald-500 font-black tracking-widest uppercase animate-pulse">
-      Initializing Vendor Terminal...
-    </div>
-  );
+  const chartData = recentTransactions
+    .slice(0, 7)
+    .reverse()
+    .map((tx, idx) => ({
+      name: tx.createdAt
+        ? new Date(tx.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+        : `#${idx + 1}`,
+      amount: Number(tx.amount || 0),
+    }));
 
-  // Analytics Data from real transactions
-  const chartData = dashboard.recentTransactions.slice(0, 7).reverse().map((t, i) => ({
-    point: i + 1,
-    val: t.amount
-  }));
+  const displayChartData =
+    chartData.length > 0 ? chartData : [{ name: 'Today', amount: 0 }];
 
   return (
-    <div className="min-h-screen bg-[#020617] text-white pb-28 relative overflow-x-hidden font-sans">
-      
-      {/* Background Mesh Gradient */}
-      <div className="fixed inset-0 z-0 pointer-events-none opacity-20">
-        <div className="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-emerald-600 rounded-full blur-[120px]" />
+    <div className="max-w-7xl mx-auto px-4 md:px-6 py-6 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-sm overflow-hidden">
+            <img
+              src="/logo192.png"
+              alt="LPU Coin Merchant"
+              className="w-9 h-9 object-contain"
+              onError={(e) => {
+                e.target.style.display = 'none';
+              }}
+            />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-indigo-600 flex items-center gap-1">
+              <Store size={13} /> Verified Campus Merchant
+            </p>
+            <h1 className="text-2xl font-bold text-slate-900">{merchant.name}</h1>
+          </div>
+        </div>
+
+        <button
+          onClick={() => navigate('/mess-manage')}
+          className="btn-secondary flex items-center gap-2 text-xs sm:text-sm py-2.5 px-4 self-start sm:self-auto"
+        >
+          <Utensils size={16} className="text-indigo-600" />
+          <span>Manage Mess Menu</span>
+        </button>
       </div>
 
-      <div className="relative z-10 max-w-lg mx-auto px-6 pt-8">
-        
-        {/* Merchant Header */}
-        <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="flex justify-between items-center mb-10 bg-emerald-950/20 p-4 rounded-[2.5rem] border border-emerald-500/20 backdrop-blur-md shadow-xl">
-          <div className="flex items-center gap-3">
-             <div className="w-12 h-12 rounded-full p-0.5 border-2 border-emerald-500 shadow-lg">
-                <img src={user?.profileImage} className="w-full h-full rounded-full object-cover" alt="Profile" />
-             </div>
-             <div>
-                <h2 className="text-xs font-black tracking-tight uppercase">{user?.name}</h2>
-                <p className="text-[8px] font-black text-emerald-500 uppercase tracking-widest flex items-center gap-1">
-                   <ShieldCheck size={10} /> Verified LPU Vendor
-                </p>
-             </div>
-          </div>
-          <div className="bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20">
-             <Zap size={14} className="text-amber-400 animate-pulse" />
-          </div>
-        </motion.div>
-
-        {/* MESS MENU MANAGEMENT BUTTON */}
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="mb-8">
-          <Link to="/mess-manage" className="block group">
-            <div className="bg-emerald-500/10 border-2 border-dashed border-emerald-500/30 p-6 rounded-[2.5rem] flex items-center justify-between group-hover:bg-emerald-500/20 transition-all shadow-lg">
-               <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 bg-emerald-500/20 rounded-2xl flex items-center justify-center text-emerald-500 border border-emerald-500/20">
-                     <Utensils size={28} />
-                  </div>
-                  <div>
-                     <h3 className="text-sm font-black text-white uppercase italic tracking-widest">Live Mess Control</h3>
-                     <p className="text-[9px] text-emerald-500/60 font-bold uppercase">Update Daily Menu Feed</p>
-                  </div>
-               </div>
-               <ChevronRight className="text-slate-600 group-hover:text-emerald-500 group-hover:translate-x-2 transition-all" />
-            </div>
-          </Link>
-        </motion.div>
-
-        {/* 3D BUSINESS IDENTITY CARD */}
-        <div className="perspective-1000 mb-10 h-64" onClick={() => setIsFlipped(!isFlipped)}>
-          <motion.div animate={{ rotateY: isFlipped ? 180 : 0 }} transition={{ duration: 0.7, type: "spring", stiffness: 150 }} className="w-full h-full relative preserve-3d cursor-pointer">
-            
-            {/* Front Side: Revenue */}
-            <div className="absolute inset-0 w-full h-full backface-hidden glass-panel rounded-[2.5rem] p-8 flex flex-col justify-between overflow-hidden bg-gradient-to-br from-slate-900 via-emerald-950/20 to-slate-950 border border-emerald-500/20 shadow-2xl">
-               <div className="flex justify-between items-start">
-                  <img src={LPU_LOGO} className="h-10 w-auto brightness-150 mix-blend-screen drop-shadow-[0_0_10px_#10b981]" alt="LPU" />
-                  <div className="text-right">
-                     <p className="text-[8px] font-black text-emerald-400 tracking-[0.2em] uppercase">Business Capital</p>
-                     <div className="flex items-center gap-1 justify-end text-[10px] font-mono text-emerald-400">
-                        <Star size={10} fill="currentColor" /> <span>ELITE VENDOR</span>
-                     </div>
-                  </div>
-               </div>
-               <div>
-                  <h1 className="text-6xl font-black glow-text tracking-tighter text-white">
-                    {dashboard.merchant.walletBalance}<span className="text-lg font-medium text-slate-500 ml-2 italic"></span>
-                  </h1>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.3em] mt-1 italic">Merchant ID: {user?.collegeId || "VNDR-Nexus"}</p>
-               </div>
-               <div className="flex justify-between items-end border-t border-white/5 pt-4 text-[8px] font-black text-slate-500 uppercase">
-                  <span className="flex items-center gap-1"><ShieldCheck size={10} className="text-emerald-500"/> Secure Terminal</span>
-                  <span className="animate-pulse text-emerald-500">Tap to Show QR</span>
-               </div>
-            </div>
-
-            {/* Back Side: QR Gateway */}
-            <div style={{ transform: "rotateY(180deg)" }} className="absolute inset-0 w-full h-full backface-hidden rounded-[2.5rem] p-8 flex flex-col items-center justify-center bg-white border-[12px] border-slate-900 shadow-2xl">
-              {qrCode ? (
-                 <div className="flex flex-col items-center">
-                    <div className="p-4 bg-white rounded-3xl border-2 border-slate-100 shadow-inner">
-                       <img src={qrCode.qrCode} alt="Merchant QR" className="w-32 h-32" />
-                    </div>
-                    <p className="text-slate-900 text-[10px] font-black mt-4 uppercase tracking-widest">Student Scan Terminal</p>
-                 </div>
-              ) : (
-                <button onClick={(e) => { e.stopPropagation(); handleGenerateQR(); }} className="bg-emerald-600 text-white px-6 py-3 rounded-xl font-black text-[10px] uppercase shadow-lg">Initialize QR</button>
-              )}
-            </div>
-          </motion.div>
+      {message.text && (
+        <div
+          className={`flex items-start gap-2.5 p-3.5 rounded-xl text-xs font-semibold border ${
+            message.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+              : 'bg-rose-50 border-rose-200 text-rose-700'
+          }`}
+        >
+          {message.type === 'success' ? (
+            <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+          ) : (
+            <AlertCircle size={16} className="shrink-0 mt-0.5" />
+          )}
+          <span>{message.text}</span>
         </div>
+      )}
 
-        {/* REVENUE STATS GRID */}
-        <div className="grid grid-cols-2 gap-4 mb-10">
-           <div className="glass-panel p-6 rounded-[2rem] border border-white/5 bg-slate-900/40">
-              <p className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mb-1 flex items-center gap-1">Life-Time <ArrowUpRight size={10} className="text-emerald-500"/></p>
-              <h4 className="text-lg font-black">{dashboard.merchant.totalReceived} <span className="text-[10px] text-slate-600">COIN</span></h4>
-           </div>
-           <div className="glass-panel p-6 rounded-[2rem] border border-white/5 bg-slate-900/40">
-              <p className="text-[8px] font-bold text-slate-500 uppercase tracking-widest mb-1">Active Payouts</p>
-              <h4 className="text-lg font-black text-amber-400">{dashboard.settlementRequests.filter(r => r.status === 'PENDING').length} <span className="text-[10px] text-slate-600">Req.</span></h4>
-           </div>
-        </div>
-
-        {/* CASHOUT FORM (Fixed Double onChange) */}
-        <div className="glass-panel p-8 rounded-[3rem] border border-white/5 bg-slate-900/40 shadow-2xl mb-10">
-           <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-6 flex items-center gap-2">
-              <Landmark size={14} className="text-emerald-500" /> Settle to Bank
-           </h3>
-           <form onSubmit={handleRequestSettlement} className="space-y-6">
-              <AnimatePresence>
-                 {status.msg && <motion.p initial={{opacity:0, y:-10}} animate={{opacity:1, y:0}} className={`text-[10px] font-black p-4 rounded-2xl text-center border ${status.type === 'success' ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' : 'bg-red-500/10 text-red-500 border-red-500/20'}`}>{status.msg}</motion.p>}
-              </AnimatePresence>
-              <div className="relative group">
-                 <Wallet className="absolute left-4 top-4 text-slate-600 group-focus-within:text-emerald-500 transition-colors" size={18} />
-                 {/* FIX: Removed duplicate onChange and setAmount */}
-                 <input 
-                   type="number" 
-                   value={settlementAmount} 
-                   onChange={(e) => setSettlementAmount(e.target.value)}
-                   className="w-full bg-black/40 border border-white/5 p-4 pl-12 rounded-2xl outline-none focus:ring-2 focus:ring-emerald-500 text-sm font-bold text-white transition-all uppercase tracking-widest" 
-                   placeholder="ENTER AMOUNT" 
-                 />
+      {/* Main Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: Stats + Payout + Chart */}
+        <div className="lg:col-span-8 space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 text-white p-6 shadow-lg">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-indigo-200 flex items-center gap-1.5">
+                  <Wallet size={15} /> Current Balance
+                </span>
+                <span className="text-[11px] bg-white/15 px-2.5 py-0.5 rounded-full">Available</span>
               </div>
-              <motion.button whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} disabled={loading} className="w-full bg-white text-black font-black py-5 rounded-[2rem] text-[10px] uppercase tracking-widest shadow-xl hover:bg-emerald-500 hover:text-white transition-all">
-                {loading ? "AUTHORIZING..." : "Initiate Cashout"}
-              </motion.button>
-           </form>
-        </div>
+              <p className="text-3xl sm:text-4xl font-extrabold mt-4">
+                ₹{Number(merchant.walletBalance || 0).toLocaleString('en-IN')}
+              </p>
+              <p className="text-xs text-indigo-200 mt-1">Ready for bank payout</p>
+            </div>
 
-        {/* SALES ANALYTICS GRAPH */}
-        <div className="glass-panel rounded-[2.5rem] p-8 mb-10 border border-white/5 backdrop-blur-xl bg-slate-900/40 shadow-2xl">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-[10px] font-black tracking-[0.2em] uppercase text-slate-500 flex items-center gap-2">
-               <TrendingUp size={14} className="text-emerald-500" /> Sales Momentum
-            </h3>
-            <div className="text-[8px] font-black text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20 animate-pulse">LIVE FEED</div>
+            <div className="fintech-card rounded-3xl p-6 flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
+                  <ArrowDownLeft size={15} className="text-emerald-600" /> Recent Payments Total
+                </span>
+              </div>
+              <p className="text-3xl sm:text-4xl font-extrabold text-slate-900 mt-4">
+                ₹{Number(merchant.totalReceived || 0).toLocaleString('en-IN')}
+              </p>
+              <p className="text-xs text-emerald-600 font-medium mt-1">
+                {recentTransactions.length} recent customer payments
+              </p>
+            </div>
           </div>
-          <div className="h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData.length > 0 ? chartData : [{point:1, val:0}, {point:2, val:0}]}>
-                <XAxis dataKey="point" hide />
-                <YAxis hide domain={['auto', 'auto']} />
-                <Tooltip contentStyle={{ backgroundColor: '#020617', border: 'none', borderRadius: '12px', fontSize: '10px', fontWeight: 'bold' }} itemStyle={{ color: '#10b981' }} labelStyle={{ display: 'none' }} />
-                <Area type="monotone" dataKey="val" stroke="#10b981" strokeWidth={4} fillOpacity={1} fill="url(#colorGreen)" animationDuration={1500} />
-                <defs><linearGradient id="colorGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#10b981" stopOpacity={0.4}/><stop offset="95%" stopColor="#10b981" stopOpacity={0}/></linearGradient></defs>
-              </AreaChart>
-            </ResponsiveContainer>
+
+          {/* Request Payout */}
+          <form onSubmit={handleRequestPayout} className="fintech-card rounded-2xl p-6">
+            <div className="flex items-center gap-2 mb-4">
+              <Landmark size={18} className="text-indigo-600" />
+              <h2 className="text-base font-bold text-slate-900">Request Bank Payout</h2>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <input
+                type="number"
+                min="1"
+                step="1"
+                required
+                value={payoutAmount}
+                onChange={(e) => setPayoutAmount(e.target.value)}
+                placeholder="Enter payout amount (₹)"
+                className="input-field flex-1"
+              />
+              <button
+                type="submit"
+                disabled={submitting}
+                className="btn-primary text-sm whitespace-nowrap disabled:opacity-60"
+              >
+                {submitting ? 'Submitting...' : 'Request Payout'}
+              </button>
+            </div>
+          </form>
+
+          {/* Sales Chart */}
+          <div className="fintech-card rounded-2xl p-6">
+            <h2 className="text-base font-bold text-slate-900 mb-4">Recent Sales Overview</h2>
+            <div className="h-[190px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={displayChartData}>
+                  <defs>
+                    <linearGradient id="merchantSalesGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#059669" stopOpacity={0.22} />
+                      <stop offset="95%" stopColor="#059669" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} axisLine={false} tickLine={false} width={45} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#FFFFFF',
+                      borderColor: '#E2E8F0',
+                      borderRadius: '12px',
+                      fontSize: '12px',
+                    }}
+                    formatter={(val) => [`₹${val}`, 'Received']}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="amount"
+                    stroke="#059669"
+                    strokeWidth={2.5}
+                    fillOpacity={1}
+                    fill="url(#merchantSalesGrad)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
 
-        {/* LIVE SALES REGISTRY */}
-        <div className="space-y-4 px-2 pb-10">
-           <h3 className="text-[9px] font-black tracking-[0.4em] text-slate-600 uppercase flex items-center gap-2 mb-6 italic font-mono">
-              <History size={12} /> Transmission Logs
-           </h3>
-           <AnimatePresence mode='popLayout'>
-             {dashboard.recentTransactions.length > 0 ? dashboard.recentTransactions.map((t, i) => (
-               <motion.div key={t._id} initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: i * 0.1 }} className="glass-panel p-5 rounded-[2.5rem] flex justify-between items-center border border-white/5 bg-slate-900/40 mb-4 group hover:border-emerald-500/30 transition-all">
-                  <div className="flex items-center gap-4">
-                     <div className="w-12 h-12 bg-emerald-500/10 rounded-2xl flex items-center justify-center text-emerald-500 border border-emerald-500/10 shadow-inner group-hover:scale-110 transition-transform"><Receipt size={20}/></div>
-                     <div className="overflow-hidden">
-                        <p className="text-xs font-black tracking-tight uppercase truncate max-w-[150px]">Received LP Asset</p>
-                        <p className="text-[8px] font-bold text-slate-600 tracking-widest uppercase italic">{new Date(t.createdAt).toLocaleString([], { hour: '2-digit', minute: '2-digit', day: '2-digit', month: 'short' })}</p>
-                     </div>
+        {/* Right: Merchant QR Code */}
+        <div className="lg:col-span-4 fintech-card rounded-3xl p-6 flex flex-col items-center justify-between text-center">
+          <div>
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full mb-3">
+              <QrCode size={14} /> Payment QR Code
+            </div>
+            <h2 className="text-lg font-bold text-slate-900">Accept Campus Payments</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Show this QR code to students so they can scan and pay instantly.
+            </p>
+          </div>
+
+          <div className="my-6 p-4 rounded-2xl bg-slate-50 border border-slate-200">
+            {qrCode ? (
+              <img src={qrCode} alt="Merchant Payment QR" className="w-52 h-52 object-contain mx-auto rounded-xl" />
+            ) : (
+              <div className="w-52 h-52 flex items-center justify-center text-xs text-slate-400">
+                {loading ? 'Generating QR...' : 'QR unavailable'}
+              </div>
+            )}
+          </div>
+
+          {qrCode && (
+            <a
+              href={qrCode}
+              download={`lpu-coin-qr-${merchant.name?.toLowerCase().replace(/\s+/g, '-') || 'merchant'}.png`}
+              className="w-full btn-secondary flex items-center justify-center gap-2 text-sm"
+            >
+              <Download size={16} className="text-indigo-600" />
+              <span>Download QR Code</span>
+            </a>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Tables: Recent Payments + Payout History */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="fintech-card rounded-2xl p-6">
+          <h2 className="text-base font-bold text-slate-900 mb-4">Recent Payments Received</h2>
+          {recentTransactions.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-8">No payments received yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {recentTransactions.map((tx) => (
+                <div key={tx._id} className="py-3 flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{tx.description || 'Customer Payment'}</p>
+                    <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
+                      <Clock size={12} />
+                      {tx.createdAt ? new Date(tx.createdAt).toLocaleString('en-IN') : ''}
+                    </p>
                   </div>
-                  <div className="text-right">
-                    <p className="font-black text-emerald-400 text-base">+{t.amount}</p>
-                    <div className="flex items-center justify-end gap-1 text-[7px] text-emerald-500 font-black uppercase">
-                       <CheckCircle2 size={8} />
-                       <span>SETTLED</span>
-                    </div>
-                  </div>
-               </motion.div>
-             )) : (
-               <div className="text-center py-10 opacity-20 bg-slate-900/20 rounded-[2.5rem] border border-dashed border-white/10"><Clock size={50} className="mx-auto mb-2" /><p className="font-black uppercase tracking-widest text-[10px]">No Registry Activity</p></div>
-             )}
-           </AnimatePresence>
+                  <span className="text-sm font-bold text-emerald-600">
+                    +₹{Number(tx.amount).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
+        <div className="fintech-card rounded-2xl p-6">
+          <h2 className="text-base font-bold text-slate-900 mb-4">Payout History</h2>
+          {settlementRequests.length === 0 ? (
+            <p className="text-sm text-slate-500 text-center py-8">No payout requests yet.</p>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {settlementRequests.map((req) => (
+                <div key={req._id} className="py-3 flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">₹{Number(req.amount).toLocaleString('en-IN')}</p>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      {req.createdAt ? new Date(req.createdAt).toLocaleDateString('en-IN') : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold ${
+                      req.status === 'APPROVED'
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : req.status === 'REJECTED'
+                        ? 'bg-rose-50 text-rose-700'
+                        : 'bg-amber-50 text-amber-700'
+                    }`}
+                  >
+                    {req.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
-}
+};
+
+export default MerchantDashboard;

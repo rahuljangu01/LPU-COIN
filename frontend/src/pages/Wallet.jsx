@@ -1,106 +1,276 @@
-import React, { useState, useContext, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { AuthContext } from '../context/AuthContext';
+import React, { useState, useEffect, useContext } from 'react';
 import { walletAPI } from '../services/api';
-import { Plus, ArrowUpRight, ArrowDownLeft, ShieldCheck, Zap, Receipt, History } from 'lucide-react';
-import Confetti from 'react-confetti';
+import { AuthContext } from '../context/AuthContext';
+import {
+  Wallet as WalletIcon,
+  PlusCircle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  QrCode
+} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
-export default function Wallet() {
-  const { user, getMe } = useContext(AuthContext);
-  const [amount, setAmount] = useState('');
+const Wallet = () => {
+  const { getMe } = useContext(AuthContext);
+  const navigate = useNavigate();
+
+  const [balance, setBalance] = useState(0);
+  const [totalCashAdded, setTotalCashAdded] = useState(0);
   const [transactions, setTransactions] = useState([]);
+  const [amount, setAmount] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showConfetti, setShowConfetti] = useState(false);
+  const [fetching, setFetching] = useState(true);
+  const [message, setMessage] = useState({ type: '', text: '' });
 
-const LPU_LOGO = "/logo192.png";
-  useEffect(() => { loadData(); }, []);
-  const loadData = async () => {
+  const loadWalletData = async () => {
     try {
-      const res = await walletAPI.getTransactions();
-      setTransactions(res.data.transactions);
-    } catch (e) { console.log(e); }
+      setFetching(true);
+      const [balRes, txRes] = await Promise.all([
+        walletAPI.getBalance(),
+        walletAPI.getTransactions(),
+      ]);
+      if (balRes?.data?.walletBalance !== undefined) {
+        setBalance(Number(balRes.data.walletBalance));
+        setTotalCashAdded(Number(balRes.data.totalCashAdded || 0));
+      }
+      if (txRes?.data?.transactions) {
+        setTransactions(txRes.data.transactions);
+      }
+    } catch (err) {
+      setMessage({ type: 'error', text: 'Failed to load wallet details.' });
+    } finally {
+      setFetching(false);
+    }
   };
 
-  const handleMint = async (e) => {
+  useEffect(() => {
+    loadWalletData();
+  }, []);
+
+  const handleAddMoney = async (e) => {
     e.preventDefault();
-    if (!amount || Number(amount) <= 0) return;
-    setLoading(true);
+    setMessage({ type: '', text: '' });
+    const num = Number(amount);
+    if (!Number.isFinite(num) || num <= 0) {
+      setMessage({ type: 'error', text: 'Please enter a valid positive amount.' });
+      return;
+    }
+
     try {
-      await walletAPI.addMoney(parseFloat(amount));
-      setShowConfetti(true);
-      setTimeout(() => setShowConfetti(false), 5000);
+      setLoading(true);
+      const res = await walletAPI.addMoney(num);
+      setBalance(Number(res.data.walletBalance));
       setAmount('');
-      await getMe();
-      await loadData();
-    } catch (e) { console.log(e); }
-    setLoading(false);
+      setMessage({ type: 'success', text: `₹${num.toLocaleString('en-IN')} added to your wallet!` });
+      await loadWalletData();
+      if (getMe) getMe().catch(() => {});
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err.response?.data?.message || 'Could not add money. Please try again.',
+      });
+    } finally {
+      setLoading(false);
+    }
   };
+
+  const quickAmounts = [100, 500, 1000, 2000];
 
   return (
-    <div className="min-h-screen bg-[#020617] text-white p-6 pb-28 relative font-sans overflow-x-hidden">
-      {showConfetti && <Confetti numberOfPieces={150} recycle={false} gravity={0.3} colors={['#3b82f6', '#ffffff']} />}
-      
-      {/* Width restricted to 600px on desktop for professional feel */}
-      <div className="max-w-[320px] md:max-w-[600px] mx-auto relative z-10 pt-6">
-        <header className="text-center mb-8 flex flex-col items-center">
-           <motion.img src={LPU_LOGO} className="h-10 md:h-12 brightness-150 mix-blend-screen mb-3" alt="LPU" />
-           <h1 className="text-xl md:text-2xl font-black italic tracking-tighter uppercase underline underline-offset-8 decoration-blue-500/20">Coin<span className="text-blue-500">Vault</span></h1>
-        </header>
+    <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold text-indigo-600">Wallet</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 mt-0.5">My Wallet</h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Add money to your balance and track all your campus payments.
+          </p>
+        </div>
 
-        {/* Balance Card - Compact */}
-        <motion.div className="bg-slate-900 border border-white/10 p-6 md:p-10 rounded-[2.5rem] shadow-2xl relative overflow-hidden mb-8 group shadow-black/80 text-center">
-          <div className="absolute -top-24 -right-24 w-48 h-48 bg-blue-600/10 rounded-full blur-[70px]" />
-          <div className="relative z-10">
-             <div className="flex justify-between items-center mb-4">
-                <span className="text-[8px] font-black text-blue-400 bg-blue-500/10 px-3 py-1 rounded-full uppercase tracking-widest border border-blue-500/20">Nexus Reserve</span>
-                <ShieldCheck className="text-white/20" size={20} />
-             </div>
-             <p className="text-slate-500 text-[9px] font-bold uppercase tracking-widest mb-1 italic">Current Coin</p>
-             <motion.h2 key={user?.walletBalance} className="text-4xl md:text-6xl font-black flex items-center justify-center gap-2 tracking-tighter">
-               {user?.walletBalance} <span className="text-lg font-light opacity-50 text-slate-500 italic lowercase tracking-tight"></span>
-             </motion.h2>
+        <button
+          onClick={() => navigate('/qr-scanner')}
+          className="btn-primary flex items-center gap-2 text-sm py-2.5 px-5 self-start sm:self-auto"
+        >
+          <QrCode size={16} />
+          <span>Scan &amp; Pay</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Left: Balance + Add Money Form */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* Balance Card */}
+          <div className="rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 text-white p-6 shadow-lg">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
+                  <WalletIcon size={18} />
+                </div>
+                <span className="text-xs font-semibold text-indigo-100">Available Balance</span>
+              </div>
+              <span className="text-[11px] font-semibold bg-white/15 px-2.5 py-1 rounded-full">
+                1 LP = ₹1
+              </span>
+            </div>
+
+            <div className="mt-5">
+              <p className="text-4xl font-extrabold tracking-tight">
+                ₹{Number(balance).toLocaleString('en-IN')}
+              </p>
+              <p className="text-xs text-indigo-100/80 mt-1">
+                Lifetime Added: ₹{Number(totalCashAdded).toLocaleString('en-IN')}
+              </p>
+            </div>
           </div>
-        </motion.div>
 
-        {/* Minting Form - Compact */}
-        <motion.form onSubmit={handleMint} className="flex flex-col gap-3 mb-10 bg-slate-900/40 p-5 rounded-[2rem] border border-white/5 shadow-2xl">
-          <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-3">Enter Value (INR to COIN)</p>
-          <div className="relative">
-            <Zap className="absolute left-4 top-4 text-amber-500 animate-pulse" size={18} />
-            <input type="number" value={amount} onChange={(e)=>setAmount(e.target.value)} className="w-full bg-slate-950 border border-white/5 p-4 pl-12 rounded-2xl outline-none focus:ring-4 focus:ring-blue-500/10 text-xl font-black text-white" placeholder="00.00" />
+          {/* Add Money Form */}
+          <form onSubmit={handleAddMoney} className="fintech-card rounded-2xl p-6 space-y-4">
+            <h2 className="text-base font-bold text-slate-900">Add Money to Wallet</h2>
+
+            {message.text && (
+              <div
+                className={`flex items-start gap-2 p-3 rounded-xl text-xs font-medium border ${
+                  message.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                }`}
+              >
+                {message.type === 'success' ? (
+                  <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                ) : (
+                  <AlertCircle size={16} className="shrink-0 mt-0.5" />
+                )}
+                <span>{message.text}</span>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Quick Select
+              </label>
+              <div className="grid grid-cols-4 gap-2">
+                {quickAmounts.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setAmount(String(preset))}
+                    className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
+                      Number(amount) === preset
+                        ? 'bg-indigo-50 border-indigo-500 text-indigo-700'
+                        : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    +₹{preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Amount (in ₹)
+              </label>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                required
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="Enter amount (e.g. 500)"
+                className="input-field text-lg font-bold"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full btn-primary flex items-center justify-center gap-2 text-sm disabled:opacity-60"
+            >
+              <PlusCircle size={16} />
+              <span>{loading ? 'Adding money...' : 'Add Money'}</span>
+            </button>
+          </form>
+        </div>
+
+        {/* Right: Transaction History */}
+        <div className="lg:col-span-7 fintech-card rounded-2xl p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-bold text-slate-900">Transaction History</h2>
+            <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+              {transactions.length} Total
+            </span>
           </div>
-          <motion.button
-            type="submit"
-            disabled={loading}
-            whileHover={{ y: loading ? 0 : -2 }}
-            whileTap={{ scale: 0.98 }}
-            className="bg-white text-black py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 hover:bg-blue-600 hover:text-white disabled:opacity-60 transition-all"
-          >
-             {loading ? <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" /> : <><Plus size={14}/>Add Coin</>}
-          </motion.button>
-        </motion.form>
 
-        {/* Transaction History - Refined */}
-        <div className="space-y-3 pb-10">
-           <div className="flex items-center gap-2 px-3 mb-3">
-              <History size={14} className="text-slate-600" />
-              <h3 className="text-[9px] font-black text-slate-600 tracking-[0.2em] uppercase italic">Transmission History</h3>
-           </div>
-           <AnimatePresence>
-             {transactions.map((t, i) => (
-               <motion.div key={t._id} initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="bg-slate-900/40 border border-white/5 p-4 rounded-[2rem] flex justify-between items-center hover:bg-white/5 transition-all shadow-md">
-                  <div className="flex items-center gap-3">
-                     <div className={`p-2.5 rounded-xl ${t.type === 'DEBIT' ? 'bg-red-500/10 text-red-500 border-red-500/10' : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/10'}`}>
-                        {t.type === 'DEBIT' ? <ArrowUpRight size={16}/> : <ArrowDownLeft size={16}/>}
-                     </div>
-                     <div><p className="text-[11px] font-black uppercase tracking-tight">{t.toMerchantId?.name || 'SELF'}</p><p className="text-[8px] text-slate-600 font-bold uppercase">{new Date(t.createdAt).toDateString()}</p></div>
+          {fetching ? (
+            <p className="text-sm text-slate-500 py-12 text-center">Loading history...</p>
+          ) : transactions.length === 0 ? (
+            <div className="text-center py-12 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+              <p className="text-sm font-medium text-slate-600">No transactions found</p>
+              <p className="text-xs text-slate-400 mt-1">
+                Your deposits and payments will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 max-h-[520px] overflow-y-auto pr-1">
+              {transactions.map((tx) => {
+                const isCredit = tx.type === 'CREDIT';
+                return (
+                  <div key={tx._id} className="py-3.5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          isCredit ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                        }`}
+                      >
+                        {isCredit ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 truncate">
+                          {tx.description || (isCredit ? 'Wallet Top-up' : 'Merchant Payment')}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-0.5">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock size={12} />
+                            {tx.createdAt
+                              ? new Date(tx.createdAt).toLocaleString('en-IN', {
+                                  day: 'numeric',
+                                  month: 'short',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                              : 'Just now'}
+                          </span>
+                          {tx.transactionId && (
+                            <span className="font-mono text-[11px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">
+                              {tx.transactionId}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <p className={`text-sm font-bold ${isCredit ? 'text-emerald-600' : 'text-slate-900'}`}>
+                        {isCredit ? '+' : '-'}₹{Number(tx.amount).toLocaleString('en-IN')}
+                      </p>
+                      <span className="text-[11px] font-medium text-emerald-600">
+                        {tx.status || 'SUCCESS'}
+                      </span>
+                    </div>
                   </div>
-                  <p className={`text-sm font-black ${t.type === 'DEBIT' ? 'text-red-500' : 'text-emerald-400'}`}>{t.type === 'DEBIT' ? '-' : '+'}{t.amount}</p>
-               </motion.div>
-             ))}
-           </AnimatePresence>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
-}
+};
+
+export default Wallet;

@@ -45,18 +45,18 @@ export default function App() {
   }, [token, user, getMe, logout]);
 
   if (isInitializing) return (
-    <div className="h-screen bg-[#020617] flex items-center justify-center">
-       <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: "linear" }} className="w-10 h-10 border-2 border-blue-500 border-t-transparent rounded-full" />
+    <div className="h-screen bg-[#F4F6FB] flex flex-col items-center justify-center gap-3">
+       <motion.div animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.9, ease: "linear" }} className="w-10 h-10 border-[3px] border-indigo-600 border-t-transparent rounded-full" />
+       <p className="text-xs font-semibold text-slate-500">Loading LPU Coin...</p>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#020617] font-sans selection:bg-blue-500">
-      {/* Navbar ab hamesha dikhega, chahe login ho ya dashboard */}
+    <div className="min-h-screen bg-[#F4F6FB] text-slate-900 font-sans selection:bg-indigo-100 selection:text-indigo-900">
       <Navbar />
       
       {/* pt-[75px] ensures content starts below the fixed navbar */}
-      <main className="pt-[75px] pb-[100px] md:pb-10">
+      <main className="pt-[76px] pb-[96px] md:pb-12">
         <AnimatePresence mode="wait">
           <Routes location={location} key={location.pathname}>
             
